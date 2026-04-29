@@ -7,7 +7,7 @@ def home():
     return """
     <html>
       <head>
-        <title>Pipeline Demo UI</title>
+        <title>Pipeline Demo UI 123</title>
         <style>
           body {
             font-family: Arial, sans-serif;
