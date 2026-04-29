@@ -51,3 +51,6 @@ steps:
 images:
 - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend-pipeline:$BUILD_ID
 - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/ui-pipeline:$BUILD_ID
+
+options:
+  logging: CLOUD_LOGGING_ONLY
