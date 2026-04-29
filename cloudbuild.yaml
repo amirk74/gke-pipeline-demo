@@ -1,0 +1,53 @@
+substitutions:
+  _REGION: us-central1
+  _ZONE: us-central1-a
+  _REPO: artifact-registry-demandandcapacity
+  _CLUSTER_NAME: demo-gke-cluster
+  _NAMESPACE: pipeline-demo
+
+steps:
+- name: gcr.io/cloud-builders/docker
+  id: Build backend
+  args: ['build', '-t', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend-pipeline:$BUILD_ID', './backend']
+
+- name: gcr.io/cloud-builders/docker
+  id: Push backend
+  args: ['push', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend-pipeline:$BUILD_ID']
+
+- name: gcr.io/cloud-builders/docker
+  id: Build UI
+  args: ['build', '-t', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/ui-pipeline:$BUILD_ID', './ui']
+
+- name: gcr.io/cloud-builders/docker
+  id: Push UI
+  args: ['push', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/ui-pipeline:$BUILD_ID']
+
+- name: gcr.io/google.com/cloudsdktool/cloud-sdk
+  id: Deploy to GKE
+  entrypoint: bash
+  args:
+  - -c
+  - |
+    set -e
+
+    BACKEND_IMAGE="${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend-pipeline:$BUILD_ID"
+    UI_IMAGE="${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/ui-pipeline:$BUILD_ID"
+
+    gcloud container clusters get-credentials ${_CLUSTER_NAME} \
+      --zone ${_ZONE} \
+      --project $PROJECT_ID
+
+    kubectl apply -f k8s/namespace.yaml
+    sed "s|BACKEND_IMAGE_PLACEHOLDER|$$BACKEND_IMAGE|g" k8s/backend-deployment.yaml | kubectl apply -f -
+    kubectl apply -f k8s/backend-service.yaml
+    sed "s|UI_IMAGE_PLACEHOLDER|$$UI_IMAGE|g" k8s/ui-deployment.yaml | kubectl apply -f -
+    kubectl apply -f k8s/ui-service.yaml
+
+    kubectl rollout status deployment/backend-pipeline -n ${_NAMESPACE}
+    kubectl rollout status deployment/ui-pipeline -n ${_NAMESPACE}
+    kubectl get pods -n ${_NAMESPACE}
+    kubectl get svc -n ${_NAMESPACE}
+
+images:
+- ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend-pipeline:$BUILD_ID
+- ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/ui-pipeline:$BUILD_ID
